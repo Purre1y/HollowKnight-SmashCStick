@@ -13,6 +13,8 @@ A lightweight **BepInEx 5** mod for **Hollow Knight** that brings true *Super Sm
 - **Nexus Mods**: https://www.nexusmods.com/hollowknight/mods/350
 - **Direct Download**: [GitHub Releases](https://github.com/Purre1y/HollowKnight-SmashCStick/releases/latest)
 
+> Playing **Hollow Knight: Silksong (DLC Ready)**? Check out the sister mod **[Silksong-SmashCStick](https://github.com/Purre1y/Silksong-SmashCStick)** ([Nexus Mods #1474](https://www.nexusmods.com/hollowknightsilksong/mods/1474)) with Auto-Crest 8-way aerials!
+
 ---
 
 ## Why a Mod instead of Steam Input / Macros? / 为什么要做成 Mod？
