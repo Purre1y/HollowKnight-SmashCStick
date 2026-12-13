@@ -3,7 +3,7 @@
     <TargetFramework>net472</TargetFramework>
     <AssemblyName>SmashCStick</AssemblyName>
     <RootNamespace>SmashCStick</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <LangVersion>7.3</LangVersion>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <HollowKnightDir Condition="'$(HollowKnightDir)' == ''">D:\SteamLibrary\steamapps\common\Hollow Knight</HollowKnightDir>

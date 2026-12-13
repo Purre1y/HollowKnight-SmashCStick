@@ -42,7 +42,7 @@ Copy-Item $outDll -Destination (Join-Path $zipPlugins 'SmashCStick.dll') -Force
 Copy-Item (Join-Path $root 'README.md') -Destination $stageDir -Force
 Copy-Item (Join-Path $root 'LICENSE') -Destination $stageDir -Force
 
-$zipOut = Join-Path $distDir 'HollowKnight-SmashCStick-v1.0.0.zip'
+$zipOut = Join-Path $distDir 'HollowKnight-SmashCStick-v1.1.0.zip'
 if (Test-Path $zipOut) { Remove-Item $zipOut -Force }
 Compress-Archive -Path (Join-Path $stageDir '*') -DestinationPath $zipOut -Force
 Remove-Item $stageDir -Recurse -Force
