@@ -39,7 +39,7 @@ In vanilla Hollow Knight, turning around (`FaceLeft` / `FaceRight`) and reversin
 ## Installation / 安装方法
 
 1. Install **[BepInEx 5 (win x64)](https://github.com/BepInEx/BepInEx/releases)** into your Hollow Knight folder (`hollow_knight.exe` directory).
-2. Download `HollowKnight-SmashCStick-v1.1.0.zip` and extract `BepInEx/plugins/SmashCStick.dll` into your Hollow Knight folder.
+2. Download `HollowKnight-SmashCStick-v1.1.1.zip` and extract `BepInEx/plugins/SmashCStick.dll` into your Hollow Knight folder.
 3. Launch Hollow Knight! Your right stick is now a Smash C-Stick.
 
 *(To uninstall cleanly, simply delete `BepInEx/plugins/SmashCStick.dll`.)*

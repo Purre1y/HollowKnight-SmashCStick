@@ -32,7 +32,7 @@ namespace SmashCStick
     {
         public const string PluginGuid = "com.smashcstick.hollowknight";
         public const string PluginName = "Smash C-Stick (Right Stick Aerials)";
-        public const string PluginVersion = "1.1.0";
+        public const string PluginVersion = "1.1.1";
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> CfgEnabled;
@@ -204,6 +204,7 @@ namespace SmashCStick
         private static FieldInfo _fieldLfaWasReleased;
         private static FieldInfo _fieldLfuIsPressed;
         private static FieldInfo _fieldLfdIsPressed;
+        private static bool _patchedSendEventByScale;
         private static bool _patchedOneAxisIsPressed;
 
         private static bool _hasLatch;
@@ -266,6 +267,15 @@ namespace SmashCStick
                 harmony.Patch(mLfd, prefix: new HarmonyMethod(typeof(HeroControllerCStickPatch), "NailArtMoveChoiceUpDownPrefix"));
             }
 
+            // HK1 Nail Arts "Facing?" (Great Slash) and "Facing? 2" (Dash Slash) decide LEFT/RIGHT via SendEventByScale!
+            var tScale = AccessTools.TypeByName("HutongGames.PlayMaker.Actions.SendEventByScale");
+            var mScale = tScale != null ? AccessTools.Method(tScale, "OnEnter") : null;
+            if (mScale != null)
+            {
+                harmony.Patch(mScale, prefix: new HarmonyMethod(typeof(HeroControllerCStickPatch), "SendEventByScaleOnEnterPrefix"));
+                _patchedSendEventByScale = true;
+            }
+
             var mIsPressed = AccessTools.PropertyGetter(typeof(InControl.OneAxisInputControl), "IsPressed");
             if (mIsPressed != null)
             {
@@ -283,13 +293,14 @@ namespace SmashCStick
                 && _fieldLfaWasReleased != null
                 && _fieldLfuIsPressed != null
                 && _fieldLfdIsPressed != null
+                && _patchedSendEventByScale
                 && _patchedOneAxisIsPressed
                 && FieldNailChargeTimer != null
                 && FieldNailChargeTime != null;
             if (!ok)
             {
                 SmashCStickPlugin.Log.LogWarning(string.Format(
-                    "PlayMaker/NailArt reflection partial: ActiveState={0}, ActionFsm={1}, FsmComp={2}, FsmEvent={3}, LfaRel={4}, Lfu={5}, Lfd={6}, IsPressed={7}, Timer={8}, Time={9}",
+                    "PlayMaker/NailArt reflection partial: ActiveState={0}, ActionFsm={1}, FsmComp={2}, FsmEvent={3}, LfaRel={4}, Lfu={5}, Lfd={6}, Scale={7}, IsPressed={8}, Timer={9}, Time={10}",
                     PropPlayMakerFsmActiveStateName != null,
                     PropActionFsm != null,
                     PropFsmComponent != null,
@@ -297,6 +308,7 @@ namespace SmashCStick
                     _fieldLfaWasReleased != null,
                     _fieldLfuIsPressed != null,
                     _fieldLfdIsPressed != null,
+                    _patchedSendEventByScale,
                     _patchedOneAxisIsPressed,
                     FieldNailChargeTimer != null,
                     FieldNailChargeTime != null));
@@ -431,12 +443,11 @@ namespace SmashCStick
         }
 
         // Apply zero-momentum Left/Right facing right when HK1 Nail Arts enters "Facing?" (Great Slash)
-        // or "Facing? 2" (Dash Slash) — both call HeroController.GetState("facingRight") before SendEventByScale!
-        [HarmonyPrefix]
-        [HarmonyPatch("GetState", new Type[] { typeof(string) })]
-        private static void GetStatePrefix(HeroController __instance, string stateName)
+        // or "Facing? 2" (Dash Slash). In HK1 resources.assets, CallMethodProper(GetState) is disabled in both
+        // states and SendEventByScale is the sole active action determining LEFT vs RIGHT!
+        private static void SendEventByScaleOnEnterPrefix(object __instance)
         {
-            if (_pendingNailArtFacing == 0 || stateName != "facingRight")
+            if (!SmashCStickPlugin.CfgEnabled.Value || _pendingNailArtFacing == 0)
                 return;
 
             if (Time.unscaledTime > _pendingNailArtFacingExpire)
@@ -446,14 +457,21 @@ namespace SmashCStick
                 return;
             }
 
-            int facing = _pendingNailArtFacing;
-            _pendingNailArtFacing = 0;
-            _pendingNailArtFacingExpire = 0f;
+            var hc = HeroController.instance;
+            if (hc == null)
+                return;
 
-            if (__instance != null && __instance.cState != null && !__instance.cState.wallSliding)
+            if (IsActionOwnedByNailArtsState(hc, __instance, "Facing?")
+                || IsActionOwnedByNailArtsState(hc, __instance, "Facing? 2"))
             {
-                if (facing < 0) __instance.FaceLeft();
-                else if (facing > 0) __instance.FaceRight();
+                int facing = _pendingNailArtFacing;
+                _pendingNailArtFacing = 0;
+                _pendingNailArtFacingExpire = 0f;
+                if (hc.cState != null && !hc.cState.wallSliding)
+                {
+                    if (facing < 0) hc.FaceLeft();
+                    else if (facing > 0) hc.FaceRight();
+                }
             }
         }
 
@@ -468,6 +486,8 @@ namespace SmashCStick
             if (_chargeReleasePending && Time.unscaledTime <= _chargeReleaseExpire)
                 return false;
 
+            _pendingNailArtFacing = 0;
+            _pendingNailArtFacingExpire = 0f;
             return true;
         }
 
@@ -824,9 +844,10 @@ namespace SmashCStick
             if (hc == null) return;
             int finalFacing = (hc.cState != null && hc.cState.wallSliding) ? 0 : aimFacing;
             _pendingNailArtFacing = finalFacing;
-            _pendingNailArtFacingExpire = finalFacing != 0 ? Time.unscaledTime + 0.35f : 0f;
+            // 0.65s window comfortably spans Dash Slash waiting for DASH END -> DSlash Start -> Facing? 2!
+            _pendingNailArtFacingExpire = finalFacing != 0 ? Time.unscaledTime + 0.65f : 0f;
             _pendingNailArtChoice = choice;
-            _pendingNailArtChoiceExpire = choice != NailArtChoiceOverride.Vanilla ? Time.unscaledTime + 0.30f : 0f;
+            _pendingNailArtChoiceExpire = choice != NailArtChoiceOverride.Vanilla ? Time.unscaledTime + 0.35f : 0f;
             _chargeReleasePending = true;
             _chargeReleaseExpire = Time.unscaledTime + 0.15f;
             _chargeBtnChargingActive = false;
